@@ -1,0 +1,23 @@
+{
+  "name": "blame-e2e",
+  "version": "1.0.0",
+  "description": "Blame Procurement GTM – end-to-end test suite",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report",
+    "test:auth": "playwright test tests/auth",
+    "test:nav": "playwright test tests/navigation",
+    "test:header": "playwright test tests/header",
+    "test:tender-board": "playwright test tests/tender-board",
+    "test:tender-sourcing": "playwright test tests/tender-sourcing",
+    "test:team-members": "playwright test tests/team-members",
+    "test:document-library": "playwright test tests/document-library",
+    "test:cv-studio": "playwright test tests/cv-studio"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.45.0",
+    "dotenv": "^16.4.5"
+  }
+}
