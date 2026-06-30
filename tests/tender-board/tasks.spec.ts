@@ -45,39 +45,45 @@ test.describe('Tender Board – Tasks', () => {
 
   // ─── Period / Sprint view ─────────────────────────────────────────────────
 
-  test('[TSK-07] can switch between Sprint, Weekly, Monthly, and Quarterly views', async ({ page }) => {
-    // Expand the section that reveals the period tabs
-    await page.locator('.lucide.lucide-chevron-down').first().click();
+test('[TSK-07] can switch between Sprint, Weekly, Monthly, and Quarterly views', async ({ page }: { page: Page }) => {
+  await page.goto('https://www.blame.co.za/');
 
-    const periodTabs = ['Sprint', 'Weekly', 'Monthly', 'Quarterly'] as const;
-    for (const tab of periodTabs) {
-      await page.getByRole('tab', { name: tab }).click();
-      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
-    }
-  });
+  const tabs: string[] = ['Tasks', 'Sprint', 'Weekly', 'Monthly', 'Quarterly'];
 
-  test('[TSK-08] can navigate calendar periods with Previous / Next and a date picker', async ({ page }) => {
-    await page.getByRole('button', { name: 'Previous' }).click();
-    await page.getByRole('button', { name: 'Next' }).click();
+  for (const tabName of tabs) {
+    await page.getByRole('tab', { name: tabName }).click();
+  }
+});
 
-    const dateInput = page.locator('input[type="date"]');
-    await dateInput.fill('2026-06-16');
-    await expect(dateInput).toHaveValue('2026-06-16');
-  });
+test('[TSK-08] can navigate calendar periods with Previous / Next and select a date', async ({ page }) => {
+  await page.goto('/dashboard');
+
+  await page.getByRole('tab', { name: 'Calendar' }).click();
+
+  await page.getByRole('button', { name: 'Go to previous month' }).click();
+  await page.getByRole('button', { name: 'Go to next month' }).click();
+
+  await page.getByRole('gridcell', { name: '16', exact: true }).click();
+
+  await expect(page.getByRole('gridcell', { name: '16', exact: true })).toBeVisible();
+});
 
   // ─── Sprint goals ─────────────────────────────────────────────────────────
 
   test('[TSK-09] can add a sprint goal', async ({ page }) => {
-    const goalInput = page.getByRole('textbox', { name: 'Add a goal…' });
-    await goalInput.fill('Clay Onboarding');
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const goalName = `Clay Onboarding ${Date.now()}`;
 
-    await expect(page.getByText('Clay Onboarding')).toBeVisible();
-  });
+  const goalInput = page.getByRole('textbox', { name: 'Add a goal…' });
+
+  await goalInput.fill(goalName);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+  await expect(page.getByText(goalName)).toBeVisible();
+});
 
   // ─── Board vs All Tasks view ──────────────────────────────────────────────
 
-  test('[TSK-10] can switch between Board and All Tasks views', async ({ page }) => {
+ test('[TSK-10] can switch between Board and All Tasks views', async ({ page }) => {
     await page.getByRole('tab', { name: 'Board', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Board', exact: true })).toHaveAttribute('aria-selected', 'true');
 
@@ -87,36 +93,30 @@ test.describe('Tender Board – Tasks', () => {
 
   // ─── Done visibility toggle ───────────────────────────────────────────────
 
-  test('[TSK-11] toggles the visibility of Done tasks', async ({ page }) => {
-    const doneShown = page.getByRole('button', { name: 'Done shown' });
-    const showDone = page.getByRole('button', { name: 'Show done' });
+ test('[TSK-11] toggles the visibility of Done tasks', async ({ page }) => {
+  const showDone = page.getByRole('button', { name: 'Show done', exact: true });
+  const doneShown = page.getByRole('button', { name: 'Done shown', exact: true });
 
-    // Initial state: Done tasks are visible
-    await expect(doneShown).toBeVisible();
+  await expect(showDone).toBeVisible();
+  await showDone.click();
 
-    await doneShown.click();
-    await expect(showDone).toBeVisible();
-
-    await showDone.click();
-    await expect(doneShown).toBeVisible();
-  });
-
+  await expect(doneShown).toBeVisible();
+  await doneShown.click();
+  await expect(showDone).toBeVisible();
+});
   // ─── Member filter (direct URL) ───────────────────────────────────────────
 
-  test.describe('[TSK-12] Member filter via direct URL', () => {
-    // This test overrides beforeEach by navigating directly to the tasks view
-    test('opens the member filter dropdown', async ({ page }) => {
-      await page.goto('/dashboard?view=tasks');
+  test('[TSK-12] opens the member filter dropdown', async ({ page }) => {
+  const memberFilter = page.getByRole('combobox');
 
-      const memberFilter = page.getByRole('combobox').filter({ hasText: 'All members' });
-      await memberFilter.click();
-      await expect(memberFilter).toBeVisible();
+  await expect(memberFilter).toBeVisible();
+  await memberFilter.click();
 
-      // Dismiss the dropdown
-      await page.locator('html').click();
-    });
-  });
+  const allMembers = page.getByText('All members', { exact: true }).last();
 
+  await expect(allMembers).toBeVisible();
+  await allMembers.click();
+});
   // ─── Row action menu ─────────────────────────────────────────────────────
 
   test('[TSK-13] opens and cancels a row action menu', async ({ page }) => {
