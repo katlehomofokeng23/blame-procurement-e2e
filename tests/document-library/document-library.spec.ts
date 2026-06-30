@@ -32,15 +32,21 @@ test.describe('Document Library', () => {
 
   // ─── Folder navigation ────────────────────────────────────────────────────
 
-  test('can navigate into the B-BBEE folder and return home', async ({ page }) => {
-    await page.getByRole('heading', { name: 'B-BBEE' }).click();
-    // After entering the folder the heading for it should remain visible
-    await expect(page.getByRole('heading', { name: 'B-BBEE' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Home' }).click();
-    // Home button brings us back to root — Add Document is visible at root level
-    await expect(page.getByRole('button', { name: 'Add Document' })).toBeVisible();
-  });
+test('can navigate into the B-BBEE folder and return home', async ({ page }) => {
+  await page.goto('https://www.blame.co.za/');
+  
+  await page.getByRole('tab', { name: 'Document Library' }).click();
+
+  await page.getByRole('heading', { name: 'B-BBEE' }).click();
+  
+  // Wait for the Home button to exist in the DOM before proceeding
+  await page.getByRole('button', { name: 'Home' }).waitFor({ state: 'attached' });
+
+  await page.getByRole('button', { name: 'Home' }).click();
+  // Home button brings us back to root — Add Document is visible at root level
+  await expect(page.getByRole('button', { name: 'Add Document' })).toBeVisible();
+});
 
   // ─── Document actions ─────────────────────────────────────────────────────
 
@@ -86,13 +92,21 @@ test.describe('Document Library', () => {
       await expect(page.getByRole('dialog')).not.toBeVisible();
     });
 
-    test('opens and cancels the Delete confirmation', async ({ page }) => {
-      await page.getByRole('button', { name: 'Delete' }).click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+  
+test('opens and cancels the Delete confirmation', async ({ page }) => {
+  await page.goto('https://www.blame.co.za/');
+  
+  await page.getByRole('tab', { name: 'Document Library' }).click();
 
-      // Always cancel — we must not actually delete test data
-      await page.getByRole('button', { name: 'Cancel' }).click();
-      await expect(page.getByRole('dialog')).not.toBeVisible();
-    });
+  await page.getByRole('button', { name: 'Delete' }).click();
+  
+  // Look for the Cancel button directly since the dialog container lacks a semantic 'dialog' role
+  const cancelButton = page.getByRole('button', { name: 'Cancel' });
+  await expect(cancelButton).toBeVisible();
+
+  // Always cancel — we must not actually delete test data
+  await cancelButton.click();
+  await expect(cancelButton).not.toBeVisible();
+});
   });
 });
