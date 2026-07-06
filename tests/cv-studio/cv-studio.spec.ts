@@ -41,6 +41,10 @@ test.describe('CV Studio', () => {
   });
 
   test('[CV-02] can edit CV content and export as PDF', async ({ page }) => {
+    // The AI "Generating tender-aligned CV" step takes 20-40s on its own,
+    // so the default 30s test timeout is never enough for this flow
+    test.setTimeout(180_000);
+
     // Aligned to relative dashboard path to prevent state/session dropping
     await page.goto('/dashboard');
     await page.getByRole('tab', { name: 'Tender Board' }).click();
@@ -55,36 +59,84 @@ test.describe('CV Studio', () => {
     // Transition from file selection view into the editor layout workspace
     await page.getByRole('button', { name: 'Analyze CV' }).click();
 
-    // Verify drag-to-reorder buttons are present using a flexible selector to avoid role mismatch
-    const dragButton = page.locator('[title*="Drag"], [aria-label*="Drag"], :text("Drag")').first();
-    await expect(dragButton).toBeVisible();
+    // The workspace lands on the "Classify Pages" step, where Edit CV / Export
+    // are disabled. Confirming the page tags via Continue unlocks the editor.
+    await page.getByRole('button', { name: 'Continue' }).click();
 
-    // Edit the professional summary
+    // Edit the professional summary — analysis is async, so allow extra time
+    // for the editor to render after classification
     const summaryInput = page.getByRole('textbox', { name: 'Professional summary' });
+    await expect(summaryInput).toBeVisible({ timeout: 60_000 });
     await summaryInput.click();
     await expect(summaryInput).toBeFocused();
 
-    // Add a work entry
+    // AI-generated content streams into the editor asynchronously, so element
+    // counts are unstable baselines. Instead, tag anything we add with a unique
+    // marker value and assert on that marker — immune to concurrent updates.
+    const marker = `E2E-DELETE-ME-${Date.now()}`;
+
+    // Count occurrences of the marker across a set of input fields
+    const markerCount = (fields: ReturnType<typeof page.getByRole>) => async () => {
+      const values = await fields.evaluateAll(
+        (els) => els.map((el) => (el as HTMLInputElement | HTMLTextAreaElement).value),
+      );
+      return values.filter((v) => v.includes('E2E-DELETE-ME')).length;
+    };
+
+    // Add an entry to Career Overview, tag it, then remove it.
+    // 'Company' fields exist only in Career Overview. The editor auto-saves,
+    // so cleanup is mandatory.
+    await expect(page.getByRole('heading', { name: /Career Overview/ })).toBeVisible();
+    const companyFields = page.getByRole('textbox', { name: 'Company' });
+
     await page.getByRole('button', { name: 'Add Entry' }).click();
+    const newCompany = companyFields.last();
+    await newCompany.fill(marker);
+    await expect(newCompany).toHaveValue(marker);
 
-    // Remove the entry we just created (inline delete icon)
-    await page.locator('div:nth-child(3) > .grid > .flex.gap-1 > .inline-flex').click();
+    // Delete icon shares a row container with the Company field
+    await newCompany.locator('..').getByRole('button').click();
+    await expect.poll(markerCount(companyFields)).toBe(0);
 
-    // Add a responsibility to the first existing entry
-    await page.getByRole('button', { name: 'Add Responsibility' }).first().click();
+    // Add a responsibility on the LAST work-experience entry (so the new
+    // textbox is also last in the DOM), tag it, then remove it
+    const respFields = page.getByRole('textbox', { name: 'Describe the responsibility' });
+    await page.getByRole('button', { name: 'Add Responsibility' }).last().click();
+    const newResp = respFields.last();
+    await newResp.fill(marker);
+    await expect(newResp).toHaveValue(marker);
 
-    // Remove the responsibility (inline delete icon for the 6th item)
-    await page.locator('div:nth-child(6) > .flex.items-start > .inline-flex').click();
+    // Its delete icon lives in the header row directly above the textbox
+    await newResp.locator('xpath=preceding-sibling::*[1]').getByRole('button').click();
+    await expect.poll(markerCount(respFields)).toBe(0);
 
-    // Go to export step
-    await page.getByRole('button', { name: 'Continue to Export' }).nth(1).click();
+    // Go to export step — the button is duplicated top and bottom of the form,
+    // and only one instance exists mid-render, so .first() covers both states
+    await page.getByRole('button', { name: 'Continue to Export' }).first().click();
 
-    // Export the PDF
-    const downloadPromise = page.waitForEvent('download');
+    // 'Export PDF' only generates the file server-side; the browser download
+    // happens via the 'Download PDF' button that appears once generation is done
     await page.getByRole('button', { name: 'Export PDF' }).click();
-    const download = await downloadPromise;
 
-    expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+    const downloadButton = page.getByRole('button', { name: 'Download PDF' });
+    await expect(downloadButton).toBeVisible({ timeout: 60_000 });
+
+    // The app opens an about:blank popup and redirects it to the signed file
+    // URL; that navigation becomes a download (Content-Disposition), so the
+    // download event fires on the POPUP page, not this one. Listen for both
+    // paths: a direct download here, or a popup whose navigation downloads.
+    const directDownload = page.waitForEvent('download', { timeout: 60_000 }).catch(() => null);
+    const popupDownload = page
+      .waitForEvent('popup', { timeout: 60_000 })
+      .then((popup) => popup.waitForEvent('download', { timeout: 60_000 }))
+      .catch(() => null);
+
+    await downloadButton.click();
+
+    const download = await Promise.race([directDownload, popupDownload]);
+
+    expect(download, 'expected a PDF download (directly or via popup)').toBeTruthy();
+    expect(download!.suggestedFilename()).toMatch(/\.pdf$/i);
   });
 
   test.describe('Create Submission Packs', () => {

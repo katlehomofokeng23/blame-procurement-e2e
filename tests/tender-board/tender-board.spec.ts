@@ -9,17 +9,19 @@ test.describe('Tender Board', () => {
   test.describe('[TB-SUB-01] Sub-tab Navigation', () => {
     const subTabs = ['Tenders', 'Tasks', 'Suppliers'] as const;
 
+    // exact: true is required — the Tasks panel contains an 'All Tasks' tab,
+    // so a substring match on 'Tasks' resolves to two elements (strict mode violation)
     for (const tab of subTabs) {
       test(`navigates to the "${tab}" sub-tab`, async ({ page }) => {
-        await page.getByRole('tab', { name: tab }).click();
-        await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+        await page.getByRole('tab', { name: tab, exact: true }).click();
+        await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
       });
     }
 
     test('can visit all Tender Board sub-tabs in sequence', async ({ page }) => {
       for (const tab of subTabs) {
-        await page.getByRole('tab', { name: tab }).click();
-        await expect(page.getByRole('tab', { name: tab })).toBeVisible();
+        await page.getByRole('tab', { name: tab, exact: true }).click();
+        await expect(page.getByRole('tab', { name: tab, exact: true })).toBeVisible();
       }
     });
   });
