@@ -7,17 +7,22 @@
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "test:report": "playwright show-report",
-    "test:auth": "playwright test tests/auth",
-    "test:nav": "playwright test tests/navigation",
-    "test:header": "playwright test tests/header",
-    "test:tender-board": "playwright test tests/tender-board",
-    "test:tender-sourcing": "playwright test tests/tender-sourcing",
-    "test:team-members": "playwright test tests/team-members",
-    "test:document-library": "playwright test tests/document-library",
-    "test:cv-studio": "playwright test tests/cv-studio"
+    "typecheck": "tsc --noEmit",
+    "test:auth": "playwright test tests/e2e/auth.spec.ts",
+    "test:nav": "playwright test tests/e2e/navigation.spec.ts",
+    "test:header": "playwright test tests/e2e/header.spec.ts",
+    "test:tender-board": "playwright test tests/e2e/tender-board.spec.ts",
+    "test:tasks": "playwright test tests/e2e/tasks.spec.ts",
+    "test:goals": "playwright test tests/e2e/goals.spec.ts",
+    "test:tender-sourcing": "playwright test tests/e2e/tender-sourcing.spec.ts",
+    "test:team-members": "playwright test tests/e2e/team-members.spec.ts",
+    "test:document-library": "playwright test tests/e2e/document-library.spec.ts",
+    "test:cv-studio": "playwright test tests/e2e/cv-studio.spec.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.45.0",
-    "dotenv": "^16.4.5"
+    "@types/node": "^22.10.2",
+    "dotenv": "^16.4.5",
+    "typescript": "^5.9.3"
   }
 }
