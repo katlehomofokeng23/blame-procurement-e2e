@@ -2,6 +2,10 @@
 
 End-to-end tests for [blame.co.za](https://www.blame.co.za) built with [Playwright](https://playwright.dev).
 
+Locators in this suite are derived from the application source
+(`KopanoM/tenderflo-kanban-sme`) rather than from recorded click paths, so they
+target the roles and labels the app actually renders.
+
 ---
 
 ## Prerequisites
@@ -15,34 +19,15 @@ End-to-end tests for [blame.co.za](https://www.blame.co.za) built with [Playwrig
 
 ## Setup
 
-### 1. Clone the repository
-
 ```bash
 git clone https://github.com/katlehomofokeng23/blame-procurement-e2e.git
 cd blame-procurement-e2e
-```
-
-### 2. Install dependencies
-
-```bash
 npm install
-```
-
-### 3. Install the Playwright browser
-
-```bash
 npx playwright install chromium
+cp .env.example .env      # then fill in the values below
 ```
 
-### 4. Configure credentials
-
-Copy the example env file and fill in your values:
-
-```bash
-cp .env.example .env
-```
-
-Open `.env` and set:
+`.env` (git-ignored — never commit it):
 
 ```env
 BASE_URL=https://www.blame.co.za
@@ -50,125 +35,163 @@ TEST_EMAIL=your-email@example.com
 TEST_PASSWORD=yourpassword
 ```
 
-> The `.env` file is git-ignored and must never be committed.
-
 ---
 
 ## Running the tests
 
-### Full suite (headless)
-
 ```bash
-npm test
+npm test                  # full suite, headless
+npm run test:headed       # with a visible browser
+npm run test:ui           # interactive UI mode (best for debugging)
+npm run test:report       # open the HTML report from the last run
+npm run typecheck         # TypeScript check, no tests executed
 ```
 
-### Full suite with a visible browser
+Per-area runs:
 
 ```bash
-npm run test:headed
+npm run test:auth
+npm run test:nav
+npm run test:header
+npm run test:tender-board
+npm run test:tasks
+npm run test:goals
+npm run test:tender-sourcing
+npm run test:team-members
+npm run test:document-library
+npm run test:cv-studio
 ```
 
-### Interactive UI mode (recommended for debugging)
+Single file or single test:
 
 ```bash
-npm run test:ui
+npx playwright test tests/e2e/goals.spec.ts
 ```
 
-### Run a specific module
-
 ```bash
-npm run test:auth             # Login / Logout
-npm run test:nav              # Main navigation
-npm run test:header           # Header controls
-npm run test:tender-board     # Tender Board + Tasks
-npm run test:tender-sourcing  # Tender Sourcing
-npm run test:team-members     # Team Members
-npm run test:document-library # Document Library
-npm run test:cv-studio        # CV Studio
-```
-
-### Run a single spec file
-
-```bash
-npx playwright test tests/tender-board/tasks.spec.ts
-```
-
-### Run tests matching a title pattern
-
-```bash
-npx playwright test -g "TSK-09"
-```
-
-### Open the HTML report after a run
-
-```bash
-npm run test:report
+npx playwright test -g "GOAL-04"
 ```
 
 ---
 
-## Test structure
+## Layout
 
 ```
 tests/
-├── auth/
-│   ├── auth.setup.ts          # Logs in once and saves session (runs first)
-│   └── auth.spec.ts           # AUTH-02 Login · AUTH-03 Logout
-├── navigation/
-│   └── navigation.spec.ts     # NAV-01  All main tabs
-├── header/
-│   └── header.spec.ts         # HDR-01 Archive toggle · HDR-02 Settings · HDR-03 Notifications
-├── tender-board/
-│   ├── tender-board.spec.ts   # TB-SUB-01 Sub-tabs · TDR-01 Create New Tender modal
-│   └── tasks.spec.ts          # TSK-03 → TSK-13  Task workflows
-├── tender-sourcing/
-│   └── tender-sourcing.spec.ts
-├── team-members/
-│   └── team-members.spec.ts
-├── document-library/
-│   └── document-library.spec.ts
-└── cv-studio/
-    └── cv-studio.spec.ts      # CV-01 Analyze · CV-02 Edit+Export · CV-03/04 Packs
+├── auth.setup.ts              # signs in once, saves the session
+├── support/
+│   ├── fixtures.ts            # custom fixtures + permission-aware `onTab`
+│   ├── ui.ts                  # role helpers (dialog vs alertdialog, tabs)
+│   └── pages/                 # page objects
+│       ├── dashboard.page.ts
+│       ├── tender-board.page.ts
+│       ├── goals-panel.page.ts
+│       ├── document-library.page.ts
+│       └── cv-studio.page.ts
+└── e2e/
+    ├── auth.spec.ts           # AUTH-01 … AUTH-05
+    ├── navigation.spec.ts     # NAV-01 … NAV-06
+    ├── header.spec.ts         # HDR-01 … HDR-06
+    ├── tender-board.spec.ts   # TB-01  … TB-08
+    ├── tasks.spec.ts          # TSK-01 … TSK-09
+    ├── goals.spec.ts          # GOAL-01 … GOAL-09
+    ├── document-library.spec.ts  # DOC-01 … DOC-05
+    ├── team-members.spec.ts   # TEAM-01 … TEAM-06
+    ├── tender-sourcing.spec.ts   # SRC-01 … SRC-05
+    └── cv-studio.spec.ts      # CV-01  … CV-05
 ```
 
-**61 tests** across 9 spec files.
+---
+
+## How the suite is built
+
+**Authentication runs once.** `auth.setup.ts` signs in and writes
+`playwright/.auth/user.json`; every other spec reuses that session. Both the
+auth file and directory are git-ignored.
+
+**The viewport is pinned to 1440×900.** The app renders an entirely different
+component tree below 768px, and several tender tabs collapse to icon-only
+labels there — which would silently break name-based locators.
+
+**Dialog roles are distinguished.** The app uses two Radix primitives with
+different ARIA roles, and they are not interchangeable:
+
+| Primitive | Role | Used for |
+|---|---|---|
+| `<Dialog>` | `dialog` | Forms — Create Task, Create Tender, Move document |
+| `<AlertDialog>` | `alertdialog` | Destructive confirmations — Delete, Generate Final |
+
+`getByRole('dialog')` does **not** match an `alertdialog`. `tests/support/ui.ts`
+exposes `dialog()` and `alertDialog()` so specs pick the right one.
+
+**Permission-gated tabs skip rather than fail.** Only *Tender Board* and
+*Calendar* render for every account. *Tender Sourcing*, *Team Members*,
+*Document Library*, *Company Profile*, *Analytics*, *HR*, and *CRM* sit behind
+`<PermissionGuard>` or a feature flag. The `onTab` fixture skips a test when the
+tab is absent, so a permissions gap reads as "skipped", not "failed".
+
+**Tab state is not in the URL.** The dashboard keeps its active tab in React
+state mirrored to `sessionStorage`. There is no `?view=` parameter — deep-linking
+to a tab does not work, so every spec navigates through the tab list.
+
+**Tests clean up after themselves.** Goals are org-wide records, so any goal a
+test adds is deleted in a `finally` block. Content added in the CV editor is
+tagged with a unique marker and removed. No test ever confirms a delete — the
+Document Library delete flow additionally requires typing `DELETE`, and the
+suite must never destroy real data.
+
+**Data is discovered, not hard-coded.** Specs open the first available tender,
+folder, or CV rather than naming specific records, so they keep working as the
+org's content changes. Where a prerequisite genuinely is missing, the test skips
+with a message saying so.
 
 ---
 
-## How authentication works
+## Test account requirements
 
-`auth.setup.ts` runs before every other test. It logs in with the credentials from `.env`, then saves the browser session to `playwright/.auth/user.json`. All subsequent tests reuse that session — no repeated logins.
+Coverage depends on what the signed-in account can actually see. An account with
+only the baseline role reaches just **Tender Board** and **Calendar**; every
+other area skips.
 
-The `playwright/.auth/` directory is git-ignored.
+To exercise the whole suite, the test account needs these permissions:
 
----
-
-## CV Studio data requirements
-
-The CV Studio tests depend on specific records existing in the environment:
-
-| Required data | Used by |
+| Permission | Unlocks |
 |---|---|
-| Tender `T/ICT/01/05/2025/2026` | CV-01 |
-| Tender `NCCQ34 PROCUREMENT OF CLOUD-...` | CV-02, CV-03, CV-04 |
-| CV named `TEST_CV2 2026/03/...` in Document Library | CV-01 |
-| CV named `TEST_CV1` in Document Library | CV-02 |
+| `sourcing:search` | Tender Sourcing |
+| `org:view_members` | Team Members |
+| `documents:view` | Document Library |
+| `org:edit_profile` | Company Profile |
+| `org:view_analytics` | Analytics |
+| `ledger:view` + `hr` flag | HR |
+| `sales_pipeline` flag | CRM |
 
-If these records are absent the relevant tests will fail — that is expected behaviour and signals that prerequisite data needs to be seeded.
+It also needs **at least one tender** on the board — the CV Studio specs open the
+first available tender and skip when the board is empty.
+
+Skipped tests are reported with the reason, so `npm test` output tells you which
+permission or fixture is missing rather than failing opaquely.
 
 ---
 
-## CI / CD
+## CV Studio notes
 
-Set the following secrets in your CI environment instead of using `.env`:
+CV Studio is the slowest and most stateful area:
 
-```
-BASE_URL
-TEST_EMAIL
-TEST_PASSWORD
-```
+- **The wizard resumes.** `CVWorkspaceWizard` maps the stored session status onto
+  a step, so a CV processed by an earlier run reopens partway through the flow.
+  Specs assert their way to a step instead of counting clicks.
+- **Generation is a real AI call** that the UI itself advertises as 20–40 seconds,
+  so those tests raise their own timeouts well past the 30s default.
+- **The PDF arrives via a popup.** `CVExportStep` calls
+  `window.open('', '_blank')` and then assigns `location.href`, so the download
+  event fires on the popup rather than the main page. The page object listens for
+  both and takes whichever resolves.
 
-Example GitHub Actions step:
+---
+
+## CI
+
+Provide the same three values as secrets instead of a `.env` file:
 
 ```yaml
 - name: Run Playwright tests
